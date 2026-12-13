@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ARGON TRADER EXPERIMENT (ATE) v1.0</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              850: '#131b2e',
+              900: '#0f172a',
+              950: '#080c16'
+            },
+            argon: {
+              400: '#38bdf8',
+              500: '#0ea5e9',
+              600: '#0284c7'
+            }
+          },
+          fontFamily: {
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+            sans: ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body class="min-h-screen flex flex-col font-sans text-sm select-none main-bottom-pad">
+  <!-- TOP STATUS BAR -->
+  <header class="sticky top-0 z-30 glass-card border-b border-slate-800/90 px-3 py-2.5">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2 min-w-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 shrink-0 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-700 flex items-center justify-center font-mono font-bold text-white shadow-md shadow-cyan-500/20">
+          Ar
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <h1 class="font-bold tracking-tight text-white text-sm leading-none truncate">ARGON TRADER</h1>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shrink-0">ATE v1.0</span>
+          </div>
+          <div class="flex items-center gap-1.5 mt-1 text-[11px] text-slate-400 flex-wrap">
+            <span id="connIndicator" class="inline-flex items-center gap-1 text-amber-400">
+              <span class="w-2 h-2 rounded-full bg-amber-400 pulse-dot"></span>
+              <span id="connText">Синхронизация...</span>
+            </span>
+            <span>•</span>
+            <span id="lastUpdateText" class="font-mono text-[10px]">Обн: --:--:--</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnRefreshNow" onclick="app.refreshMarketData(true)" title="Обновить котировки Binance"
+          class="p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-cyan-400 border border-slate-700 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+        </button>
+        <button onclick="app.openModal('systemModal')" title="Архитектура, самотестирование, настройки и бэкап"
+          class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 text-xs font-medium flex items-center gap-1">
+          <svg class="w-4 h-4 text-cyan-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+          </svg>
+          <span class="hidden xs:inline sm:inline">Аудит / PWA</span>
+          <span class="sm:hidden">Аудит</span>
+        </button>
+      </div>
+    </div>
+    <!-- LIVE TICKER STRIP -->
+    <div class="max-w-3xl mx-auto mt-2 pt-2 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px] sm:text-xs">
+      <div class="flex items-center justify-between gap-1 bg-slate-900/90 px-2 py-1 rounded border border-slate-800 min-w-0">
+        <span class="text-slate-400 font-medium shrink-0">BTC</span>
+        <span id="topTickerBTC" class="font-mono font-semibold text-white truncate">--</span>
+      </div>
+      <div class="flex items-center justify-between gap-1 bg-slate-900/90 px-2 py-1 rounded border border-slate-800 min-w-0">
+        <span class="text-slate-400 font-medium shrink-0">ETH</span>
+        <span id="topTickerETH" class="font-mono font-semibold text-white truncate">--</span>
+      </div>
+      <div class="col-span-2 sm:col-span-1 flex items-center justify-between gap-1 bg-slate-900/90 px-2 py-1 rounded border border-slate-800 min-w-0" title="Таймер 30-минутного цикла анализа">
+        <span class="text-slate-400 text-[11px] shrink-0">Цикл 30м:</span>
+        <span id="topCycleTimer" class="font-mono font-semibold text-cyan-400 truncate">--:--</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ERROR / ALERT BANNER -->
+  <div id="globalAlertBanner" class="hidden max-w-3xl w-full mx-auto px-3 pt-2">
+    <div class="p-3 rounded-xl bg-red-950/90 border border-red-500/60 text-red-200 text-xs flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <div class="font-bold text-red-300 flex items-center gap-1.5">
+          <span>⚠️ Внимание: ограничение безопасности</span>
+        </div>
+        <p id="globalAlertMessage" class="mt-0.5 text-red-200/90 break-words"></p>
+      </div>
+      <button onclick="document.getElementById('globalAlertBanner').classList.add('hidden')" class="text-red-300 hover:text-white px-1 font-bold shrink-0">✕</button>
+    </div>
+  </div>
+
+  <!-- MISSED INTERVALS NOTIFICATION -->
+  <div id="missedIntervalsBanner" class="hidden max-w-3xl w-full mx-auto px-3 pt-2">
+    <div class="p-2.5 rounded-xl bg-amber-950/80 border border-amber-500/40 text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="min-w-0">
+        <span class="font-semibold text-amber-300">Инфо цикла:</span>
+        <span id="missedIntervalsText">Обнаружены пропущенные 30-минутные интервалы. Фиктивные сигналы не создавались.</span>
+      </div>
+      <button onclick="app.acknowledgeMissedIntervals()" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-medium self-start sm:self-auto shrink-0">Понятно</button>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-3 py-3 space-y-4">
+    <!-- ========================================== -->
+    <!-- SECTION 1: ГЛАВНАЯ ПАНЕЛЬ (DASHBOARD)      -->
+    <!-- ========================================== -->
+    <section id="tab-dashboard" class="tab-section space-y-3.5">
+      <!-- Experiment Stage Banner + Явный переход между этапами -->
+      <div class="glass-card rounded-xl p-3 space-y-2">
+        <div class="stage-banner-layout">
+          <div class="min-w-0">
+            <div class="text-[11px] uppercase tracking-wider text-cyan-400 font-semibold break-words" id="expStageTitle">Этап 1: Калибровка (Дни 1–7)</div>
+            <div class="text-xs text-slate-400 mt-0.5" id="expStageSubtitle">Ожидание стартовых котировок Binance...</div>
+          </div>
+          <span class="risk-guard-pill px-2.5 py-1 rounded-md text-[11px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30" id="riskGuardBadge">Риск-лимиты в норме</span>
+        </div>
+        <div id="btnStartMainExp" class="hidden pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11px] text-slate-400">По завершении калибровки начните основной 30-дневный этап с чистым капиталом 1000 USDT:</span>
+          <button onclick="app.startMainExperiment()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition shrink-0">
+            Начать основной эксперимент (30 дн.)
+          </button>
+        </div>
+      </div>
+
+      <!-- Portfolio Summary Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="glass-card rounded-xl p-3 min-w-0">
+          <div class="text-[11px] text-slate-400">Текущий капитал (Equity)</div>
+          <div class="text-base sm:text-lg font-mono font-bold text-white mt-1 truncate" id="dashEquity">1000.00 USDT</div>
+          <div class="text-[11px] font-mono text-slate-400 mt-0.5 truncate">Свободно: <span id="dashCash" class="text-slate-200">1000.00</span></div>
+        </div>
+        <div class="glass-card rounded-xl p-3 min-w-0">
+          <div class="text-[11px] text-slate-400">Общий PnL / Доходность</div>
+          <div class="text-base sm:text-lg font-mono font-bold mt-1 truncate" id="dashTotalPnl">+0.00 USDT</div>
+          <div class="text-[11px] font-mono mt-0.5 truncate" id="dashReturnPct">0.00% к старту</div>
+        </div>
+        <div class="glass-card rounded-xl p-3 min-w-0">
+          <div class="text-[11px] text-slate-400">Риск открытых / Дневной</div>
+          <div class="text-base font-mono font-bold text-cyan-300 mt-1" id="dashOpenRisk">0.00% <span class="text-xs text-slate-500">/ 1.0%</span></div>
+          <div class="text-[11px] font-mono text-slate-400 mt-0.5 truncate">Дневной PnL: <span id="dashDailyPnl" class="text-slate-200">0.00%</span></div>
+        </div>
+        <div class="glass-card rounded-xl p-3 min-w-0">
+          <div class="text-[11px] text-slate-400">Макс. просадка (Лимит 5%)</div>
+          <div class="text-base font-mono font-bold text-amber-300 mt-1" id="dashMaxDD">0.00%</div>
+          <div class="text-[11px] font-mono text-slate-400 mt-0.5 truncate">Пик: <span id="dashPeakEquity" class="text-slate-200">1000.00</span></div>
+        </div>
+      </div>
+
+      <!-- Open Positions Card -->
+      <div class="glass-card rounded-xl p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <h2 class="font-bold text-white text-sm flex items-center gap-2">
+            <span>Открытые виртуальные позиции</span>
+            <span id="openPosCountBadge" class="px-2 py-0.5 text-xs font-mono rounded-full bg-cyan-500/20 text-cyan-300">0</span>
+          </h2>
+          <span class="text-[11px] text-slate-400 font-mono">Spot • Long-Only • 1x</span>
+        </div>
+        <div id="dashOpenPositionsList" class="space-y-2"></div>
+      </div>
+
+      <!-- Latest Argon Analysis Summary + Quick Action -->
+      <div class="glass-card rounded-xl p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-white text-sm">Последний анализ Gemini Argon</h2>
+            <p class="text-[11px] text-slate-400" id="dashAnalysisTimerHint">Периодичность проверки: каждые 30 минут</p>
+          </div>
+          <button onclick="app.switchTab('analytics')" class="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 active:scale-95 text-slate-950 font-bold text-xs transition shrink-0">
+            К конвейеру Argon →
+          </button>
+        </div>
+        <div id="dashLastAnalysisCard" class="p-3 rounded-lg bg-slate-900/90 border border-slate-800 text-xs"></div>
+      </div>
+
+      <!-- Quick Passive Benchmark Comparison -->
+      <div class="glass-card rounded-xl p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-1">
+          <h2 class="font-bold text-white text-sm">Сравнение с пассивным портфелем (Buy &amp; Hold)</h2>
+          <span class="text-[11px] text-slate-400 font-mono">Учтена комиссия 0.1%</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono" id="dashBenchmarksGrid"></div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- SECTION 2: РЫНОК (MARKET & INDICATORS)     -->
+    <!-- ========================================== -->
+    <section id="tab-market" class="tab-section hidden space-y-3.5">
+      <div class="glass-card rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <button id="btnPairBTC" onclick="app.setMarketSymbol('BTCUSDT')"
+            class="px-3 py-1.5 rounded-lg font-mono font-bold text-xs transition bg-cyan-500 text-slate-950">
+            BTC/USDT
+          </button>
+          <button id="btnPairETH" onclick="app.setMarketSymbol('ETHUSDT')"
+            class="px-3 py-1.5 rounded-lg font-mono font-bold text-xs transition bg-slate-800 text-slate-300 hover:bg-slate-700">
+            ETH/USDT
+          </button>
+        </div>
+        <div class="flex items-center gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800">
+          <button onclick="app.setMarketInterval('15m')" data-tf="15m" class="tf-btn px-2.5 py-1 rounded text-xs font-mono text-slate-300">15m</button>
+          <button onclick="app.setMarketInterval('30m')" data-tf="30m" class="tf-btn px-2.5 py-1 rounded text-xs font-mono bg-cyan-500/20 text-cyan-300 font-bold">30m</button>
+          <button onclick="app.setMarketInterval('1h')" data-tf="1h" class="tf-btn px-2.5 py-1 rounded text-xs font-mono text-slate-300">1h</button>
+          <button onclick="app.setMarketInterval('4h')" data-tf="4h" class="tf-btn px-2.5 py-1 rounded text-xs font-mono text-slate-300">4h</button>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="mktPairTitle" class="font-bold text-base text-white font-mono">BTC/USDT</span>
+            <span id="mktCandleStateBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Расчёт по закрытым свечам
+            </span>
+          </div>
+          <div class="text-[11px] text-slate-400 mt-0.5" id="mktLastClosedTime">Последняя закрытая свеча: --</div>
+        </div>
+        <div class="text-right font-mono">
+          <div id="mktCurrentPrice" class="text-lg font-bold text-white">--</div>
+          <div id="mktClosedPrice" class="text-[11px] text-slate-400">Close (закр.): --</div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-xl p-3 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="text-amber-400">● EMA20: <b id="lblEma20">--</b></span>
+            <span class="text-cyan-400">● EMA50: <b id="lblEma50">--</b></span>
+            <span class="text-purple-400">● EMA200: <b id="lblEma200">--</b></span>
+          </div>
+          <div class="flex items-center gap-2 text-slate-400">
+            <span class="text-emerald-400">-- Поддержка</span>
+            <span class="text-rose-400">-- Сопротивление</span>
+          </div>
+        </div>
+        <div class="relative w-full h-64 bg-slate-950/90 rounded-lg border border-slate-800 overflow-hidden">
+          <canvas id="priceChartCanvas" class="w-full h-full block"></canvas>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono pt-1">
+          <div><span class="text-indigo-400">RSI(14): <b id="lblRsi14">--</b></span></div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-cyan-400">MACD: <b id="lblMacdLine">--</b></span>
+            <span class="text-amber-400">Sig: <b id="lblMacdSignal">--</b></span>
+            <span class="text-emerald-400">Hist: <b id="lblMacdHist">--</b></span>
+          </div>
+        </div>
+        <div class="relative w-full h-36 bg-slate-950/90 rounded-lg border border-slate-800 overflow-hidden">
+          <canvas id="oscChartCanvas" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-white text-sm">Программный расчёт индикаторов (Только закрытые свечи)</h3>
+          <span class="text-[11px] font-mono text-cyan-400" id="mktTableSymbol">BTCUSDT</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs font-mono min-w-[540px]">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 text-[11px]">
+                <th class="py-1.5 pr-2">ТФ</th>
+                <th class="py-1.5 px-2">Close</th>
+                <th class="py-1.5 px-2">RSI(14)</th>
+                <th class="py-1.5 px-2">MACD / Sig / Hist</th>
+                <th class="py-1.5 px-2">EMA 20 / 50 / 200</th>
+                <th class="py-1.5 px-2">Объём (RVOL)</th>
+                <th class="py-1.5 pl-2">Поддержка / Сопр.</th>
+              </tr>
+            </thead>
+            <tbody id="mktMultiTfTableBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- SECTION 3: АНАЛИТИКА (GEMINI ARGON)        -->
+    <!-- ========================================== -->
+    <section id="tab-analytics" class="tab-section hidden space-y-3.5">
+      <div class="glass-card rounded-xl p-3.5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-white text-sm">Полуавтоматический конвейер Gemini Argon</h2>
+            <p class="text-[11px] text-slate-400">Формирование снимка рынка (30m, 1h, 4h), проверка JSON-ответа и риск-контроль</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs text-slate-400">Актив:</span>
+            <select id="argonTargetSymbol" onchange="app.onArgonSymbolChange(this.value)"
+              class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-mono font-bold text-cyan-300 focus:outline-none focus:border-cyan-500">
+              <option value="BTCUSDT">BTCUSDT</option>
+              <option value="ETHUSDT">ETHUSDT</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="btnPrepareAnalysis" onclick="app.prepareArgonAnalysis()"
+            class="py-2.5 px-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 active:scale-98 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-cyan-500/15 transition">
+            <span>1. Подготовить анализ</span>
+          </button>
+          <button id="btnCopyPrompt" onclick="app.copyArgonPrompt()"
+            class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-98 text-cyan-300 border border-cyan-500/30 font-semibold text-xs flex items-center justify-center gap-1.5 transition">
+            <span>2. Скопировать запрос</span>
+          </button>
+        </div>
+
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-400 mb-1">
+            <span>Сформированный аналитический запрос для Gemini Argon:</span>
+            <span id="promptStatusBadge" class="font-mono text-slate-500">Не сформирован</span>
+          </div>
+          <textarea id="argonPromptTextarea" readonly rows="5"
+            placeholder="Нажмите «Подготовить анализ», чтобы собрать актуальные закрытые свечи (30m, 1h, 4h), индикаторы RSI/MACD/EMA/S&amp;R и параметры риска..."
+            class="w-full rounded-xl bg-slate-950/90 border border-slate-800 p-2.5 text-xs font-mono text-slate-300 focus:outline-none focus:border-cyan-500/50"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+          <button id="btnPasteResponse" onclick="app.pasteArgonResponse()"
+            class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-98 text-slate-200 border border-slate-700 font-semibold text-xs flex items-center justify-center gap-1.5 transition">
+            <span>3. Вставить ответ Argon</span>
+          </button>
+          <button id="btnVerifySignal" onclick="app.verifyArgonSignal()"
+            class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-98 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-indigo-600/20 transition">
+            <span>4. Проверить сигнал</span>
+          </button>
+        </div>
+
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-400 mb-1">
+            <span>Поле для JSON-ответа Gemini Argon:</span>
+            <button onclick="app.fillSampleArgonResponse()" class="text-cyan-400 hover:underline text-[11px]">Вставить демо-шаблон для проверки</button>
+          </div>
+          <textarea id="argonResponseTextarea" rows="6"
+            placeholder='Вставьте JSON-ответ от Gemini Argon, например:&#10;{&#10;  "symbol": "BTCUSDT",&#10;  "decision": "BUY",&#10;  "confidence": 0.75,&#10;  "entry_price": 95000,&#10;  "stop_loss": 94000,&#10;  "take_profit": 97500,&#10;  "reasoning": "Описание обоснования",&#10;  "invalid_conditions": "Условия отмены гипотезы"&#10;}'
+            class="w-full rounded-xl bg-slate-950/90 border border-slate-800 p-2.5 text-xs font-mono text-emerald-300 focus:outline-none focus:border-cyan-500"></textarea>
+        </div>
+
+        <div id="signalValidationCard" class="hidden rounded-xl p-3 border space-y-2 text-xs"></div>
+
+        <div id="rejectionReasonBox" class="hidden">
+          <label class="block text-[11px] text-slate-400 mb-1">Причина отклонения сигнала (для Журнала эксперимента):</label>
+          <input id="rejectionReasonInput" type="text" placeholder="Например: Слишком близко к сопротивлению / Слабый объём / Отказ риск-контроля"
+            class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-rose-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+          <button id="btnConfirmTrade" onclick="app.confirmValidatedSignal()" disabled
+            class="py-3 px-3 rounded-xl bg-emerald-600/20 text-emerald-300/40 border border-emerald-500/20 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-not-allowed">
+            <span>5. Подтвердить сделку</span>
+          </button>
+          <button id="btnRejectSignal" onclick="app.rejectCurrentSignal()" disabled
+            class="py-3 px-3 rounded-xl bg-rose-600/20 text-rose-300/40 border border-rose-500/20 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-not-allowed">
+            <span>6. Отклонить сигнал</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-white text-sm">История сигналов Argon (Принятые, HOLD и Отклонённые)</h3>
+          <span id="analyticsSignalsCount" class="text-xs font-mono text-slate-400">0 записей</span>
+        </div>
+        <div id="analyticsSignalsList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- SECTION 4: ИСТОРИЯ СДЕЛОК И ЖУРНАЛ         -->
+    <!-- ========================================== -->
+    <section id="tab-history" class="tab-section hidden space-y-3.5">
+      <div class="glass-card rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="font-bold text-white text-sm">История сделок и Неизменяемый журнал</h2>
+          <p class="text-[11px] text-slate-400">Все записи промаркированы по этапам и защищены от изменения (Append-Only)</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="app.exportFullDatabaseJSON()" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 text-xs font-mono font-semibold">
+            Экспорт JSON
+          </button>
+          <button onclick="app.exportJournalCSV()" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-xs font-mono font-semibold">
+            Экспорт CSV
+          </button>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-xl p-3.5 space-y-2.5">
+        <h3 class="font-bold text-white text-sm">Таблица виртуальных сделок</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs font-mono min-w-[600px]">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 text-[11px]">
+                <th class="py-2 pr-2">Актив / Этап</th>
+                <th class="py-2 px-2">Вход / Выход (Время)</th>
+                <th class="py-2 px-2">Цена Вх. / Вых.</th>
+                <th class="py-2 px-2">Объём</th>
+                <th class="py-2 px-2">PnL (USDT)</th>
+                <th class="py-2 px-2">Комиссия</th>
+                <th class="py-2 pl-2">Причина откр. / закр.</th>
+              </tr>
+            </thead>
+            <tbody id="tradesHistoryTableBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-white text-sm">Полный журнал эксперимента (Со снимками индикаторов)</h3>
+          <span id="journalCountBadge" class="text-xs font-mono text-slate-400">0 записей</span>
+        </div>
+        <div id="experimentJournalList" class="space-y-2 max-h-96 overflow-y-auto pr-1"></div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- SECTION 5: СТАТИСТИКА И БЕНЧМАРКИ          -->
+    <!-- ========================================== -->
+    <section id="tab-stats" class="tab-section hidden space-y-3.5">
+      <!-- Фильтр этапа для строгого разделения статистики калибровки и основного эксперимента -->
+      <div class="glass-card rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="font-bold text-white text-sm">Статистика по этапам эксперимента</h2>
+          <p class="text-[11px] text-slate-400">Сделки калибровки и основного эксперимента считаются строго раздельно</p>
+        </div>
+        <select id="statsPhaseSelect" onchange="app.setStatsPhaseFilter(this.value)"
+          class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-semibold text-cyan-300 focus:outline-none focus:border-cyan-500">
+          <option value="ACTIVE">Текущий этап</option>
+          <option value="CALIBRATION">Калибровка (7 дн.)</option>
+          <option value="MAIN_EXPERIMENT">Основной эксперимент (30 дн.)</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="glass-card rounded-xl p-3 min-w-0">
+          <div class="text-[11px] text-slate-400">Общая доходность ATE</div>
+          <div class="text-sm sm:text-base font-mono font-bold text-white mt-1 truncate" id="statTotalReturn">0.00% (0.00 $)</div>
+          <div class="text-[11px] font-mono text-slate-400 mt-0.5">Сделок: <span id="statTradeCount" class="text-slate-200">0</span></div>
+        </div>
+        <div class="glass-card rounded-xl p-3 min-w-0">
+          <div class="text-[11px] text-slate-400">Win Rate / Profit Factor</div>
+          <div class="text-sm sm:text-base font-mono font-bold text-cyan-300 mt-1"><span id="statWinRate">0.0%</span> / <span id="statProfitFactor">0.00</span></div>
+          <div class="text-[11px] font-mono text-slate-400 mt-0.5">Побед: <span id="statWinsLosses" class="text-slate-200">0W / 0L</span></div>
+        </div>
+        <div class="glass-card rounded-xl p-3 min-w-0">
+          <div class="text-[11px] text-slate-400">Средняя Прибыль / Убыток</div>
+          <div class="text-sm sm:text-base font-mono font-bold mt-1">
+            <span id="statAvgWin" class="text-emerald-400">+0.00</span> / <span id="statAvgLoss" class="text-rose-400">-0.00</span>
+          </div>
+          <div class="text-[11px] font-mono text-slate-400 mt-0.5">В USDT (чистыми)</div>
+        </div>
+        <div class="glass-card rounded-xl p-3 min-w-0">
+          <div class="text-[11px] text-slate-400">Макс. просадка (Max DD)</div>
+          <div class="text-sm sm:text-base font-mono font-bold text-amber-300 mt-1" id="statMaxDD">0.00%</div>
+          <div class="text-[11px] font-mono text-slate-400 mt-0.5">Комиссии: <span id="statTotalFees" class="text-slate-200">0.00 $</span></div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-xl p-3.5 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-bold text-white text-sm">График изменения капитала (ATE против Buy &amp; Hold)</h3>
+          <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono">
+            <span class="text-cyan-400">● ATE (Argon)</span>
+            <span class="text-amber-400">● BTC B&amp;H</span>
+            <span class="text-purple-400">● ETH B&amp;H</span>
+            <span class="text-emerald-400">● 50/50 B&amp;H</span>
+          </div>
+        </div>
+        <div class="relative w-full h-56 bg-slate-950/90 rounded-lg border border-slate-800 overflow-hidden">
+          <canvas id="equityChartCanvas" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-xl p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-1">
+          <h3 class="font-bold text-white text-sm">Сравнение с контрольными портфелями (Старт: 1000 USDT)</h3>
+          <span class="text-[11px] text-slate-400 font-mono" id="benchmarkStartInfo">Дата старта: --</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs font-mono min-w-[520px]">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 text-[11px]">
+                <th class="py-2 pr-2">Портфель</th>
+                <th class="py-2 px-2">Состав (после ком. 0.1%)</th>
+                <th class="py-2 px-2">Текущая стоимость</th>
+                <th class="py-2 px-2">Доходность (%)</th>
+                <th class="py-2 pl-2">Альфа ATE к портфелю</th>
+              </tr>
+            </thead>
+            <tbody id="benchmarkTableBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="glass-card rounded-xl p-3.5 space-y-2">
+          <h4 class="font-bold text-amber-400 font-mono text-sm">Показатели по BTC/USDT</h4>
+          <div id="statsCardBTC" class="space-y-1 text-xs font-mono text-slate-300"></div>
+        </div>
+        <div class="glass-card rounded-xl p-3.5 space-y-2">
+          <h4 class="font-bold text-purple-400 font-mono text-sm">Показатели по ETH/USDT</h4>
+          <div id="statsCardETH" class="space-y-1 text-xs font-mono text-slate-300"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM NAVIGATION BAR (MOBILE-FIRST) -->
+  <nav class="fixed bottom-0 left-0 right-0 z-30 glass-card border-t border-slate-800/90 px-2 pt-1.5 safe-bottom-nav">
+    <div class="max-w-3xl mx-auto grid grid-cols-5 gap-1">
+      <button onclick="app.switchTab('dashboard')" data-tab="dashboard" class="nav-btn flex flex-col items-center justify-center py-1 rounded-lg text-cyan-400 bg-cyan-500/10 font-medium">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        <span class="text-[10px] mt-0.5">Главная</span>
+      </button>
+      <button onclick="app.switchTab('market')" data-tab="market" class="nav-btn flex flex-col items-center justify-center py-1 rounded-lg text-slate-400 hover:text-slate-200">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+        <span class="text-[10px] mt-0.5">Рынок</span>
+      </button>
+      <button onclick="app.switchTab('analytics')" data-tab="analytics" class="nav-btn flex flex-col items-center justify-center py-1 rounded-lg text-slate-400 hover:text-slate-200">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+        <span class="text-[10px] mt-0.5">Аналитика</span>
+      </button>
+      <button onclick="app.switchTab('history')" data-tab="history" class="nav-btn flex flex-col items-center justify-center py-1 rounded-lg text-slate-400 hover:text-slate-200">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+        <span class="text-[10px] mt-0.5">История</span>
+      </button>
+      <button onclick="app.switchTab('stats')" data-tab="stats" class="nav-btn flex flex-col items-center justify-center py-1 rounded-lg text-slate-400 hover:text-slate-200">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
+        <span class="text-[10px] mt-0.5">Статистика</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MODAL: SYSTEM AUDIT, UNIT TESTS, SETTINGS & PWA -->
+  <div id="systemModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+    <div class="glass-card w-full max-w-2xl rounded-2xl border border-slate-700 max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2">
+        <h2 class="font-bold text-white text-sm">Аудит системы, Самотестирование, Источник данных и PWA</h2>
+        <button onclick="app.closeModal('systemModal')" class="text-slate-400 hover:text-white font-bold px-2 py-1">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4 text-xs leading-relaxed">
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2.5">
+          <h3 class="font-bold text-cyan-400 text-xs uppercase tracking-wider">1. Источник рыночных данных (Binance Spot Public API)</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Выбор публичного узла API:</label>
+              <select id="apiEndpointSelect" onchange="app.changeApiEndpoint(this.value)"
+                class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white">
+                <option value="https://data-api.binance.vision">Binance Vision Public (data-api.binance.vision)</option>
+                <option value="https://api.binance.com">Binance Main (api.binance.com)</option>
+                <option value="https://api1.binance.com">Binance Cluster 1 (api1.binance.com)</option>
+                <option value="https://api3.binance.com">Binance Cluster 3 (api3.binance.com)</option>
+              </select>
+            </div>
+            <div class="flex flex-col justify-end">
+              <div class="text-[11px] text-slate-400 font-mono">
+                Комиссия симулятора: <b class="text-white">0.10%</b> (Spot)<br/>
+                Проскальзывание: <b class="text-white">0.05%</b> (Консервативное)
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2.5">
+          <h3 class="font-bold text-emerald-400 text-xs uppercase tracking-wider">2. Резервное копирование (IndexedDB ↔ JSON) и PWA</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="app.exportFullDatabaseJSON()" class="px-3 py-1.5 rounded-lg bg-cyan-500 text-slate-950 font-bold">
+              Скачать полный JSON-бэкап
+            </button>
+            <label class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer font-semibold">
+              Импортировать JSON
+              <input type="file" accept=".json" onchange="app.importDatabaseJSON(event)" class="hidden" />
+            </label>
+            <button onclick="app.installPWA()" id="btnInstallPwa" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">
+              Установить как PWA
+            </button>
+          </div>
+          <div class="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-400">Защита от случайного удаления: требуется ввод слова «СБРОС»</span>
+            <button onclick="app.safeResetExperiment()" class="px-2.5 py-1 rounded bg-rose-950/90 hover:bg-rose-900 text-rose-300 border border-rose-500/40 text-[11px]">
+              Полный сброс эксперимента
+            </button>
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-bold text-amber-400 text-xs uppercase tracking-wider">3. Встроенная система самотестирования</h3>
+            <button onclick="app.runSelfTests()" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+              Запустить авто-тесты (8 проверок)
+            </button>
+          </div>
+          <div id="selfTestResultsBox" class="space-y-1.5 font-mono text-[11px] text-slate-300">
+            Нажмите «Запустить авто-тесты» для проверки математического ядра, чистого R:R, фаз и симулятора (в памяти, без влияния на реальный журнал).
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2 text-slate-300">
+          <h3 class="font-bold text-white text-xs uppercase tracking-wider">4. Установка на Android и фоновые ограничения</h3>
+          <p class="text-slate-400">
+            Для полноценной установки PWA разместите папку проекта на HTTPS-хостинге (например, GitHub Pages, Netlify, Cloudflare Pages) или запустите локальный сервер, затем откройте в Google Chrome на Android и нажмите <b>«Установить приложение»</b>.
+          </p>
+          <p class="text-slate-400">
+            Мобильный браузер приостанавливает JS в фоне. При возвращении приложение автоматически определяет пропущенные 30-минутные циклы, догружает закрытые 15m свечи за всё время отсутствия, проверяет открытые позиции на SL/TP и не создаёт фиктивных сигналов задним числом.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODULAR APPLICATION SCRIPTS -->
+  <script src="./js/config.js"></script>
+  <script src="./js/indicators.js"></script>
+  <script src="./js/risk-engine.js"></script>
+  <script src="./js/storage.js"></script>
+  <script src="./js/market.js"></script>
+  <script src="./js/charts.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
