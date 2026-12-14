@@ -62,6 +62,12 @@
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnCycleReminder" onclick="app.toggleCycleReminder()" title="Напоминание о 30-минутном цикле анализа"
+          class="p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-400 border border-slate-700 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+          </svg>
+        </button>
         <button id="btnRefreshNow" onclick="app.refreshMarketData(true)" title="Обновить котировки Binance"
           class="p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-cyan-400 border border-slate-700 transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -578,6 +584,35 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-bold text-sky-400 text-xs uppercase tracking-wider">Напоминания о 30-минутном цикле</h3>
+            <span id="reminderPermBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">Выкл</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-200">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chkReminderEnabled" type="checkbox" onchange="app.toggleCycleReminder(this.checked)" class="rounded border-slate-600 bg-slate-950 text-cyan-500" />
+              <span>Уведомлять каждые 30 мин</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chkReminderSound" type="checkbox" checked onchange="app.updateReminderOption('sound', this.checked)" class="rounded border-slate-600 bg-slate-950 text-cyan-500" />
+              <span>Звук</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chkReminderVibrate" type="checkbox" checked onchange="app.updateReminderOption('vibrate', this.checked)" class="rounded border-slate-600 bg-slate-950 text-cyan-500" />
+              <span>Вибрация</span>
+            </label>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="app.testCycleReminder()" class="px-3 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 font-semibold text-xs">
+              Проверить уведомление
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            Срабатывает 1 раз при достижении 30-минутного цикла («ПОРА!»). Важно: мобильный браузер усыпляет вкладку при долго выключенном экране — для гарантированного напоминания в кармане используйте также системный таймер/будильник телефона.
+          </p>
         </div>
 
         <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2.5">

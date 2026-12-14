@@ -4,7 +4,7 @@
  * Запросы к Binance API ВСЕГДА идут напрямую в сеть (Network-Only),
  * чтобы исключить подстановку устаревших кэшированных котировок.
  */
-const CACHE_NAME = 'ate-v1.0-final4-shell-2026-11';
+const CACHE_NAME = 'ate-v1.0-final5-shell-2026-12';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
@@ -60,4 +60,20 @@ self.addEventListener('fetch', (event) => {
         .catch(() => caches.match(event.request))
     );
   }
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsList) => {
+      for (const client of clientsList) {
+        if ('focus' in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow('./index.html');
+      }
+    })
+  );
 });
