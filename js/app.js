@@ -51,6 +51,12 @@
       this._opLock = false;
       this._refreshTimer = null;
       this._countdownTimer = null;
+      this.reminderSettings = {
+        enabled: false,
+        sound: true,
+        vibrate: true
+      };
+      this._lastNotifiedCycleKey = null;
     }
 
     _createFreshAccountState(phase) {
@@ -149,6 +155,14 @@
         this.marketService.setApiBaseUrl(savedApi);
         const sel = typeof document !== 'undefined' ? document.getElementById('apiEndpointSelect') : null;
         if (sel) sel.value = this.marketService.apiBaseUrl;
+      }
+      const savedReminder = await this.storage.getMeta('cycleReminderSettings');
+      if (savedReminder && typeof savedReminder === 'object') {
+        this.reminderSettings = {
+          enabled: Boolean(savedReminder.enabled),
+          sound: savedReminder.sound !== false,
+          vibrate: savedReminder.vibrate !== false
+        };
       }
       if (savedState) {
         // Безопасная миграция со старого состояния v1.0 без потери данных и без перезапуска эксперимента
@@ -1451,6 +1465,7 @@
     openModal(id) {
       const m = document.getElementById(id);
       if (m) m.classList.remove('hidden');
+      if (id === 'systemModal') this._updateReminderUI();
     }
 
     closeModal(id) {
@@ -1491,10 +1506,9 @@
     }
 
     _updateCycleTimerUI() {
-      const el = document.getElementById('topCycleTimer');
-      if (!el) return;
+      const el = typeof document !== 'undefined' ? document.getElementById('topCycleTimer') : null;
       if (!this.accountState.phaseStartedAt) {
-        el.textContent = '--:--';
+        if (el) el.textContent = '--:--';
         return;
       }
       const interval = root.ATE_CONFIG.ANALYSIS_INTERVAL_MS;
@@ -1504,11 +1518,172 @@
       const mins = Math.floor(rem / 60000);
       const secs = Math.floor((rem % 60000) / 1000);
       if (elapsed >= interval) {
-        el.textContent = 'ПОРА!';
-        el.className = 'font-mono font-semibold text-amber-400 animate-pulse';
+        if (el) {
+          el.textContent = 'ПОРА!';
+          el.className = 'font-mono font-semibold text-amber-400 animate-pulse';
+        }
+        this._checkCycleReminder(elapsed, interval, last);
       } else {
-        el.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-        el.className = 'font-mono font-semibold text-cyan-400';
+        this._lastNotifiedCycleKey = null;
+        if (el) {
+          el.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+          el.className = 'font-mono font-semibold text-cyan-400';
+        }
+      }
+    }
+
+    _checkCycleReminder(elapsed, interval, last) {
+      if (!this.reminderSettings || !this.reminderSettings.enabled) return false;
+      if (!this.accountState.phaseStartedAt) return false;
+      if (this.accountState.phase === root.ATE_CONFIG.PHASES.COMPLETED) return false;
+      if (elapsed < interval) return false;
+
+      const cycleIndex = Math.floor(elapsed / interval);
+      const cycleKey = `${last}:${cycleIndex}`;
+      if (this._lastNotifiedCycleKey === cycleKey) return false;
+
+      this._lastNotifiedCycleKey = cycleKey;
+      this.triggerCycleReminder(false);
+      return true;
+    }
+
+    async toggleCycleReminder(explicitState) {
+      const nextEnabled = typeof explicitState === 'boolean'
+        ? explicitState
+        : !this.reminderSettings.enabled;
+
+      if (nextEnabled && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        try {
+          await Notification.requestPermission();
+        } catch (e) {
+          // Игнорируем отказ или ограничение среды
+        }
+      }
+
+      this.reminderSettings.enabled = nextEnabled;
+      await this.storage.setMeta('cycleReminderSettings', this.reminderSettings);
+      this._updateReminderUI();
+
+      if (nextEnabled) {
+        const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+        if (perm === 'denied') {
+          this.showToast('Напоминания включены (звук/вибрация), но системные уведомления запрещены в настройках браузера.', 'warn');
+        } else {
+          this.showToast('Напоминание о 30-минутном цикле включено.', 'ok');
+        }
+      } else {
+        this.showToast('Напоминание о 30-минутном цикле отключено.', 'info');
+      }
+    }
+
+    async updateReminderOption(key, value) {
+      if (key !== 'sound' && key !== 'vibrate') return;
+      this.reminderSettings[key] = Boolean(value);
+      await this.storage.setMeta('cycleReminderSettings', this.reminderSettings);
+      this._updateReminderUI();
+    }
+
+    testCycleReminder() {
+      this.triggerCycleReminder(true);
+    }
+
+    _playReminderChime() {
+      try {
+        const AudioCtx = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const freqs = [880, 1174.66];
+        freqs.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.16 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.16);
+          osc.stop(now + idx * 0.16 + 0.24);
+        });
+        setTimeout(() => { try { ctx.close(); } catch (_) {} }, 700);
+      } catch (e) {
+        // Автовоспроизведение может быть заблокировано браузером до взаимодействия пользователя
+      }
+    }
+
+    triggerCycleReminder(isTest = false) {
+      const title = isTest
+        ? 'ATE v1.0 — Проверка напоминания'
+        : 'ATE v1.0 — Пора провести 30-минутный анализ';
+      const body = isTest
+        ? 'Уведомления, звук и вибрация работают. Напоминание будет срабатывать каждые 30 минут.'
+        : 'Прошло 30 минут с прошлого цикла. Откройте вкладку «Аналитика» и подготовьте промпт для Gemini Argon.';
+
+      if (this.reminderSettings.sound) {
+        this._playReminderChime();
+      }
+      if (this.reminderSettings.vibrate && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate([200, 100, 200]); } catch (_) {}
+      }
+
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        const options = {
+          body,
+          icon: './icons/icon-192.png',
+          badge: './icons/icon-192.png',
+          tag: isTest ? 'ate-cycle-test' : 'ate-cycle-30m',
+          renotify: true
+        };
+        if (typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.ready) {
+          navigator.serviceWorker.ready
+            .then(reg => reg && typeof reg.showNotification === 'function' ? reg.showNotification(title, options) : new Notification(title, options))
+            .catch(() => { try { new Notification(title, options); } catch (_) {} });
+        } else {
+          try { new Notification(title, options); } catch (_) {}
+        }
+      }
+
+      this.showToast(isTest ? '🔔 Тестовое напоминание отправлено.' : '⏰ Пора провести 30-минутный анализ Gemini Argon!', 'warn');
+    }
+
+    _updateReminderUI() {
+      if (typeof document === 'undefined') return;
+      const btn = document.getElementById('btnCycleReminder');
+      if (btn) {
+        if (this.reminderSettings.enabled) {
+          btn.className = 'p-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 active:scale-95 text-cyan-300 border border-cyan-500/50 transition';
+          btn.title = 'Напоминания 30м: ВКЛ (нажмите, чтобы выключить)';
+        } else {
+          btn.className = 'p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 active:scale-95 text-slate-400 border border-slate-700 transition';
+          btn.title = 'Напоминания 30м: ВЫКЛ (нажмите, чтобы включить)';
+        }
+      }
+      const chkEnabled = document.getElementById('chkReminderEnabled');
+      const chkSound = document.getElementById('chkReminderSound');
+      const chkVibrate = document.getElementById('chkReminderVibrate');
+      const badge = document.getElementById('reminderPermBadge');
+      if (chkEnabled) chkEnabled.checked = Boolean(this.reminderSettings.enabled);
+      if (chkSound) chkSound.checked = Boolean(this.reminderSettings.sound);
+      if (chkVibrate) chkVibrate.checked = Boolean(this.reminderSettings.vibrate);
+      if (badge) {
+        if (!this.reminderSettings.enabled) {
+          badge.textContent = 'Выкл';
+          badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700';
+        } else {
+          const perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+          if (perm === 'granted') {
+            badge.textContent = 'ВКЛ • Уведомления разрешены';
+            badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+          } else if (perm === 'denied') {
+            badge.textContent = 'ВКЛ • Только звук/вибро';
+            badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30';
+          } else {
+            badge.textContent = 'ВКЛ';
+            badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+          }
+        }
       }
     }
 
@@ -1751,6 +1926,7 @@
     renderAll() {
       if (typeof document === 'undefined') return;
       this.updateHeaderStatus();
+      this._updateReminderUI();
       this.renderDashboard();
       if (this.activeTab === 'market') this.renderMarket();
       if (this.activeTab === 'analytics') this.renderAnalytics();
