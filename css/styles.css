@@ -12,7 +12,6 @@ body {
   overflow-x: clip;
 }
 
-
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
